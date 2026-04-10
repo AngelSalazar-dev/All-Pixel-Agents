@@ -1,0 +1,9 @@
+node_modules/
+.vscode-test/
+dist/
+*.vsix
+.vsix
+.DS_Store
+*.log
+webview-ui/node_modules/
+webview-ui/dist/

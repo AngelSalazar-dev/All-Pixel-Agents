@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { SettingsModal } from './SettingsModal.js'
+import { AgentModal } from './AgentModal.js'
 import type { WorkspaceFolder } from '../hooks/useExtensionMessages.js'
 import { vscode } from '../vscodeApi.js'
 
@@ -49,7 +50,6 @@ const btnActive: React.CSSProperties = {
 
 export function BottomToolbar({
   isEditMode,
-  onOpenAgentSession,
   workspaceFolders,
   onToggleEditMode,
   isDebugMode,
@@ -57,14 +57,11 @@ export function BottomToolbar({
 }: BottomToolbarProps) {
   const [hovered, setHovered] = useState<string | null>(null)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [isAgentModalOpen, setIsAgentModalOpen] = useState(false)
   const [isFolderPickerOpen, setIsFolderPickerOpen] = useState(false)
 
   const handleOpenClick = () => {
-    if (workspaceFolders.length > 1) {
-      setIsFolderPickerOpen((prev) => !prev)
-      return
-    }
-    onOpenAgentSession()
+    setIsAgentModalOpen(true)
   }
 
   const handleSelectFolder = (folderPath: string) => {
@@ -160,6 +157,10 @@ export function BottomToolbar({
           onClose={() => setIsSettingsOpen(false)}
           isDebugMode={isDebugMode}
           onToggleDebugMode={onToggleDebugMode}
+        />
+        <AgentModal
+          isOpen={isAgentModalOpen}
+          onClose={() => setIsAgentModalOpen(false)}
         />
       </div>
     </div>

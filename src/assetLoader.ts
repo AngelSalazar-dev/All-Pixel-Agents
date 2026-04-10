@@ -54,7 +54,8 @@ export interface LoadedAssets {
  */
 export async function loadFurnitureAssets(
 	workspaceRoot: string,
-): Promise<LoadedAssets | null> {
+): Promise<LoadedAssets> {
+	const result: LoadedAssets = { catalog: [], sprites: new Map() };
 	try {
 		console.log(`[AssetLoader] workspaceRoot received: "${workspaceRoot}"`);
 		const furnitureDir = path.join(workspaceRoot, 'assets', 'furniture');
@@ -62,21 +63,17 @@ export async function loadFurnitureAssets(
 
 		if (!fs.existsSync(furnitureDir)) {
 			console.log('ℹ️  No furniture directory found at:', furnitureDir);
-			return null;
+			return result;
 		}
 
 		const entries = fs.readdirSync(furnitureDir, { withFileTypes: true });
 		const dirs = entries.filter((entry) => entry.isDirectory());
 		if (dirs.length === 0) {
 			console.log('ℹ️  No furniture subdirectories found');
-			return null;
+			return result;
 		}
 
 		console.log(`📦 Found ${dirs.length} furniture folders`);
-
-		const catalog: FurnitureAsset[] = [];
-
-		const sprites = new Map<string, string[][]>();
 
 		for (const dir of dirs) {
 			try {
@@ -102,22 +99,22 @@ export async function loadFurnitureAssets(
 
 					const pngBuffer = fs.readFileSync(assetPath);
 					const spriteData = pngToSpriteData(pngBuffer, asset.width, asset.height);
-					sprites.set(asset.id, spriteData);
+					result.sprites.set(asset.id, spriteData);
 				}
 
-				catalog.push(...assets);
+				result.catalog.push(...assets);
 			} catch (err) {
 				console.warn(`  ⚠️  Error processing ${dir.name}: ${err instanceof Error ? err.message : err}`);
 			}
 		}
 
-		console.log(`  ✓ Loaded ${sprites.size} / ${catalog.length} assets`);
-		console.log(`[AssetLoader] ✅ Successfully loaded ${sprites.size} furniture sprites`);
+		console.log(`  ✓ Loaded ${result.sprites.size} / ${result.catalog.length} assets`);
+		console.log(`[AssetLoader] ✅ Successfully loaded ${result.sprites.size} furniture sprites`);
 
-		return { catalog, sprites };
+		return result;
 	} catch (err) {
 		console.error(`[AssetLoader] ❌ Error loading furniture assets: ${err instanceof Error ? err.message : err}`);
-		return null;
+		return result;
 	}
 }
 
@@ -234,31 +231,41 @@ export interface LoadedWallTiles {
  */
 export async function loadWallTiles(
 	assetsRoot: string,
-): Promise<LoadedWallTiles | null> {
+): Promise<LoadedWallTiles> {
+	const result: LoadedWallTiles = { sprites: [] };
 	try {
 		const wallsDir = path.join(assetsRoot, 'assets', 'walls');
-		if (!fs.existsSync(wallsDir)) {
-			console.log('[AssetLoader] No walls/ directory found at:', wallsDir);
-			return null;
+		let wallPath: string | null = null;
+		
+		if (fs.existsSync(wallsDir)) {
+			const entries = fs.readdirSync(wallsDir);
+			const wallFiles = entries
+				.map((entry) => ({ entry, match: /^wall_(\d+)\.png$/i.exec(entry) }))
+				.filter((item): item is { entry: string; match: RegExpExecArray } => item.match !== null)
+				.sort((a, b) => parseInt(a.match[1], 10) - parseInt(b.match[1], 10));
+
+			if (wallFiles.length > 0) {
+				wallPath = path.join(wallsDir, wallFiles[0].entry);
+			}
+		} 
+		
+		if (!wallPath) {
+			// Fallback: Check for walls.png in assets root
+			const fallback = path.join(assetsRoot, 'assets', 'walls.png');
+			if (fs.existsSync(fallback)) {
+				wallPath = fallback;
+			}
 		}
 
-		const entries = fs.readdirSync(wallsDir);
-		const wallFiles = entries
-			.map((entry) => ({ entry, match: /^wall_(\d+)\.png$/i.exec(entry) }))
-			.filter((item): item is { entry: string; match: RegExpExecArray } => item.match !== null)
-			.sort((a, b) => parseInt(a.match[1], 10) - parseInt(b.match[1], 10));
-
-		if (wallFiles.length === 0) {
-			console.log('[AssetLoader] No wall_N.png files found in walls/');
-			return null;
+		if (!wallPath) {
+			console.log('[AssetLoader] No wall tile pieces found');
+			return result;
 		}
 
-		const wallPath = path.join(wallsDir, wallFiles[0].entry);
 		console.log('[AssetLoader] Loading wall tiles from:', wallPath);
 		const pngBuffer = fs.readFileSync(wallPath);
 		const png = PNG.sync.read(pngBuffer);
 
-		const sprites: string[][][] = [];
 		for (let mask = 0; mask < WALL_BITMASK_COUNT; mask++) {
 			const ox = (mask % WALL_GRID_COLS) * WALL_PIECE_WIDTH;
 			const oy = Math.floor(mask / WALL_GRID_COLS) * WALL_PIECE_HEIGHT;
@@ -267,6 +274,10 @@ export async function loadWallTiles(
 				const row: string[] = [];
 				for (let c = 0; c < WALL_PIECE_WIDTH; c++) {
 					const idx = ((oy + r) * png.width + (ox + c)) * 4;
+					if (idx + 3 >= png.data.length) {
+						row.push('');
+						continue;
+					}
 					const rv = png.data[idx];
 					const gv = png.data[idx + 1];
 					const bv = png.data[idx + 2];
@@ -279,14 +290,14 @@ export async function loadWallTiles(
 				}
 				sprite.push(row);
 			}
-			sprites.push(sprite);
+			result.sprites.push(sprite);
 		}
 
-		console.log(`[AssetLoader] ✅ Loaded ${sprites.length} wall tile pieces`);
-		return { sprites };
+		console.log(`[AssetLoader] ✅ Loaded ${result.sprites.length} wall tile pieces`);
+		return result;
 	} catch (err) {
 		console.error(`[AssetLoader] ❌ Error loading wall tiles: ${err instanceof Error ? err.message : err}`);
-		return null;
+		return result;
 	}
 }
 
@@ -313,12 +324,13 @@ export interface LoadedFloorTiles {
  */
 export async function loadFloorTiles(
 	assetsRoot: string,
-): Promise<LoadedFloorTiles | null> {
+): Promise<LoadedFloorTiles> {
+	const result: LoadedFloorTiles = { sprites: [] };
 	try {
 		const floorsDir = path.join(assetsRoot, 'assets', 'floors');
 		if (!fs.existsSync(floorsDir)) {
 			console.log('[AssetLoader] No floors/ directory found at:', floorsDir);
-			return null;
+			return result;
 		}
 
 		const entries = fs.readdirSync(floorsDir);
@@ -329,21 +341,20 @@ export async function loadFloorTiles(
 
 		if (floorFiles.length === 0) {
 			console.log('[AssetLoader] No floor_N.png files found in floors/');
-			return null;
+			return result;
 		}
 
-		const sprites: string[][][] = [];
 		for (const floorFile of floorFiles) {
 			const floorPath = path.join(floorsDir, floorFile.entry);
 			const pngBuffer = fs.readFileSync(floorPath);
-			sprites.push(pngToSpriteData(pngBuffer, FLOOR_TILE_SIZE, FLOOR_TILE_SIZE));
+			result.sprites.push(pngToSpriteData(pngBuffer, FLOOR_TILE_SIZE, FLOOR_TILE_SIZE));
 		}
 
-		console.log(`[AssetLoader] ✅ Loaded ${sprites.length} floor tile patterns`);
-		return { sprites };
+		console.log(`[AssetLoader] ✅ Loaded ${result.sprites.length} floor tile patterns`);
+		return result;
 	} catch (err) {
 		console.error(`[AssetLoader] ❌ Error loading floor tiles: ${err instanceof Error ? err.message : err}`);
-		return null;
+		return result;
 	}
 }
 
@@ -380,16 +391,20 @@ export interface LoadedCharacterSprites {
  */
 export async function loadCharacterSprites(
 	assetsRoot: string,
-): Promise<LoadedCharacterSprites | null> {
+): Promise<LoadedCharacterSprites> {
+	const result: LoadedCharacterSprites = { characters: [] };
 	try {
 		const charDir = path.join(assetsRoot, 'assets', 'characters');
-		const characters: CharacterDirectionSprites[] = [];
+		if (!fs.existsSync(charDir)) {
+			console.log('[AssetLoader] No characters/ directory found at:', charDir);
+			return result;
+		}
 
 		for (let ci = 0; ci < CHAR_COUNT; ci++) {
 			const filePath = path.join(charDir, `char_${ci}.png`);
 			if (!fs.existsSync(filePath)) {
 				console.log(`[AssetLoader] No character sprite found at: ${filePath}`);
-				return null;
+				continue;
 			}
 
 			const pngBuffer = fs.readFileSync(filePath);
@@ -426,14 +441,14 @@ export async function loadCharacterSprites(
 				}
 				charData[dir] = frames;
 			}
-			characters.push(charData);
+			result.characters.push(charData);
 		}
 
-		console.log(`[AssetLoader] ✅ Loaded ${characters.length} character sprites (${CHAR_FRAMES_PER_ROW} frames × 3 directions each)`);
-		return { characters };
+		console.log(`[AssetLoader] ✅ Loaded ${result.characters.length} character sprites (${CHAR_FRAMES_PER_ROW} frames × 3 directions each)`);
+		return result;
 	} catch (err) {
 		console.error(`[AssetLoader] ❌ Error loading character sprites: ${err instanceof Error ? err.message : err}`);
-		return null;
+		return result;
 	}
 }
 

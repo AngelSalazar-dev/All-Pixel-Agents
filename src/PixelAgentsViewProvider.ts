@@ -20,11 +20,13 @@ import type { RuntimeAdapter } from './runtime/runtimeAdapter.js';
 import { OpenCodeRuntimeAdapter } from './runtime/openCodeRuntimeAdapter.js';
 import { resetOpenCodeServerTerminal } from './opencodeClient.js';
 import { RuntimeController } from './runtime/runtimeController.js';
+import { AIProviderFactory } from './shared/ai-providers/factory.js';
 
 export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
 	nextAgentId = { current: 1 };
 	nextTerminalIndex = { current: 1 };
 	agents = new Map<number, AgentState>();
+	aiProviders = new Map<number, any>();
 	webviewView: vscode.WebviewView | undefined;
 
 	waitingTimers = new Map<number, ReturnType<typeof setTimeout>>();
@@ -95,17 +97,96 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
 
 		webviewView.webview.onDidReceiveMessage(async (message) => {
 			if (message.type === 'openAgentSession') {
-				const agent = await launchNewTerminal(
-					this.runtime,
-					this.nextAgentId, this.nextTerminalIndex,
-					this.agents, this.activeAgentId, this.waitingTimers, this.permissionTimers,
-					this.webview, this.persistAgents, message.folderPath as string | undefined, this.output,
-				);
-				if (agent) {
-					this.controller.registerAgent(agent);
-					void this.controller.hydrateAll().catch((error) => {
-						this.output.appendLine(`[Open Pixel Agents] Failed to hydrate agent runtime state: ${String(error)}`);
+				try {
+					const agent = await launchNewTerminal(
+						this.runtime,
+						this.nextAgentId, this.nextTerminalIndex,
+						this.agents, this.activeAgentId, this.waitingTimers, this.permissionTimers,
+						this.webview, this.persistAgents, message.folderPath as string | undefined, this.output,
+					);
+					if (agent) {
+						this.controller.registerAgent(agent);
+						void this.controller.hydrateAll().catch((error) => {
+							this.output.appendLine(`[All Pixel Agents] Failed to hydrate agent runtime state: ${String(error)}`);
+						});
+					}
+				} catch (error) {
+					this.output.appendLine(`[Open Pixel Agents] Failed to launch OpenCode terminal session: ${String(error)}`);
+					void vscode.window.showErrorMessage('Open Pixel Agents: Failed to start OpenCode server. Make sure the OpenCode CLI is installed globally (e.g. npm install -g @opencode/cli).');
+				}
+			} else if (message.type === 'createAiAgent') {
+				const { config } = message;
+				const id = this.nextAgentId.current++;
+				
+				try {
+					const aiProvider = AIProviderFactory.create(config.provider, {
+						apiKey: config.apiKey,
+						model: config.model,
+						baseURL: config.baseURL,
+						onEvent: (event: any) => {
+							this.webview?.postMessage({
+								agentId: id,
+								...event
+							});
+						}
 					});
+
+					this.aiProviders.set(id, aiProvider);
+
+					// Create a dummy terminal for the agent or integrate with existing logic
+					const terminal = vscode.window.createTerminal(`AI Agent: ${config.name}`);
+
+					const agent: AgentState = {
+						id,
+						name: config.name,
+						provider: config.provider,
+						model: config.model,
+						terminalRef: terminal,
+						projectDir: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '',
+						activeToolIds: new Set(),
+						activeToolStatuses: new Map(),
+						activeToolNames: new Map(),
+						activeSubagentToolIds: new Map(),
+						activeSubagentToolNames: new Map(),
+						isWaiting: false,
+						permissionSent: false,
+						hadToolsInTurn: false,
+					};
+
+					this.agents.set(id, agent);
+					this.persistAgents();
+					this.controller.registerAgent(agent);
+					this.webview?.postMessage({ 
+						type: 'agentCreated', 
+						id, 
+						name: agent.name, 
+						provider: agent.provider 
+					});
+					
+				} catch (error: any) {
+					this.output.appendLine(`[All Pixel Agents] Failed to create AI agent: ${error.message}`);
+				}
+			} else if (message.type === 'sendChatMessage') {
+				const { agentId, message: userMsg } = message;
+				const provider = this.aiProviders.get(agentId);
+				if (provider) {
+					try {
+						// Stream the response back to the webview
+						(async () => {
+							const response = await provider.sendMessage(userMsg);
+							this.webview?.postMessage({
+								type: 'chatResponse',
+								agentId,
+								content: response.content
+							});
+						})();
+					} catch (error: any) {
+						this.webview?.postMessage({
+							type: 'chatError',
+							agentId,
+							error: error.message
+						});
+					}
 				}
 			} else if (message.type === 'focusAgent') {
 				const agent = this.agents.get(message.id);
@@ -142,18 +223,25 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
 			} else if (message.type === 'webviewReady') {
 				const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 				const preferredPort = this.context.workspaceState.get<number | undefined>(WORKSPACE_KEY_OPENCODE_SERVER_PORT, undefined);
-				if (workspaceRoot) {
-					try {
-						await this.runtime.ensureServer(workspaceRoot, this.output, preferredPort);
-						const activePort = this.runtime.getServerPort();
-						if (activePort !== null) {
-							void this.context.workspaceState.update(WORKSPACE_KEY_OPENCODE_SERVER_PORT, activePort);
+				const initOpenCode = async () => {
+					if (workspaceRoot) {
+						try {
+							await this.runtime.ensureServer(workspaceRoot, this.output, preferredPort);
+							const activePort = this.runtime.getServerPort();
+							if (activePort !== null) {
+								void this.context.workspaceState.update(WORKSPACE_KEY_OPENCODE_SERVER_PORT, activePort);
+							}
+							this.startRuntimeEvents();
+							await this.controller.hydrateAll().catch((error) => {
+								this.output.appendLine(`[Open Pixel Agents] Failed to fetch initial OpenCode session statuses: ${String(error)}`);
+							});
+						} catch (error) {
+							this.output.appendLine(`[Open Pixel Agents] Failed to start OpenCode server: ${String(error)}`);
 						}
-					} catch (error) {
-						this.output.appendLine(`[Open Pixel Agents] Failed to start OpenCode server: ${String(error)}`);
-						void vscode.window.showErrorMessage('Open Pixel Agents: Failed to start OpenCode server in the VS Code terminal. Check the "OpenCode Server" terminal and Open Pixel Agents output logs.');
 					}
-				}
+				};
+				// Run OpenCode initialization asynchronously without blocking webview UI
+				void initOpenCode();
 				await restoreAgents(
 					this.runtime,
 					this.context,
@@ -178,113 +266,67 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
 					});
 				}
 
-				const projectDir = getProjectDirPath();
-				console.log('[Extension] workspaceRoot:', workspaceRoot);
-				console.log('[Extension] projectDir:', projectDir);
-				if (projectDir) {
-					// Load furniture assets BEFORE sending layout
-					(async () => {
-						try {
-							console.log('[Extension] Loading furniture assets...');
-							const extensionPath = this.extensionUri.fsPath;
-							console.log('[Extension] extensionPath:', extensionPath);
+				// Load assets and layout
+				(async () => {
+					try {
+						const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+						const extensionPath = this.extensionUri.fsPath;
+						console.log('[Extension] Initializing office view...');
 
-							// Check bundled location first: extensionPath/dist/assets/
-							const bundledAssetsDir = path.join(extensionPath, 'dist', 'assets');
-							let assetsRoot: string | null = null;
-							if (fs.existsSync(bundledAssetsDir)) {
-								console.log('[Extension] Found bundled assets at dist/');
-								assetsRoot = path.join(extensionPath, 'dist');
-							} else if (workspaceRoot) {
-								// Fall back to workspace root (development or external assets)
-								console.log('[Extension] Trying workspace for assets...');
-								assetsRoot = workspaceRoot;
-							}
+						// Resolve assetsRoot (priority: bundled dist/assets, dev webview-ui/public/assets, then workspaceRoot)
+						let assetsRoot: string | null = null;
+						const bundledAssetsDir = path.join(extensionPath, 'dist', 'assets');
+						const devAssetsDir = path.join(extensionPath, 'webview-ui', 'public', 'assets');
+						
+						if (fs.existsSync(bundledAssetsDir)) {
+							console.log('[Extension] Using bundled assets at dist/');
+							assetsRoot = path.join(extensionPath, 'dist');
+						} else if (fs.existsSync(devAssetsDir)) {
+							console.log('[Extension] Using dev assets at webview-ui/public');
+							assetsRoot = path.join(extensionPath, 'webview-ui', 'public');
+						} else if (workspaceRoot && fs.existsSync(path.join(workspaceRoot, 'assets'))) {
+							console.log('[Extension] Using workspace root for assets');
+							assetsRoot = workspaceRoot;
+						} else {
+							console.log('[Extension] Fallback to extension root for assets');
+							assetsRoot = extensionPath;
+						}
 
-							if (!assetsRoot) {
-								console.log('[Extension] ⚠️  No assets directory found');
-								if (this.webview) {
-									sendLayout(this.context, this.webview, this.defaultLayout);
-									this.startLayoutWatcher();
-								}
-								return;
-							}
-
-							console.log('[Extension] Using assetsRoot:', assetsRoot);
-
-							// Load bundled default layout
+						if (assetsRoot) {
+							console.log('[Extension] assetsRoot:', assetsRoot);
+							// Load bundled default layout as base
 							this.defaultLayout = loadDefaultLayout(assetsRoot);
 
-							// Load character sprites
-							const charSprites = await loadCharacterSprites(assetsRoot);
-							if (charSprites && this.webview) {
-								console.log('[Extension] Character sprites loaded, sending to webview');
-								sendCharacterSpritesToWebview(this.webview, charSprites);
-							}
+							// Load and send sprites/tiles in parallel
+							const [charSprites, floorTiles, wallTiles, furniture] = await Promise.all([
+								loadCharacterSprites(assetsRoot),
+								loadFloorTiles(assetsRoot),
+								loadWallTiles(assetsRoot),
+								loadFurnitureAssets(assetsRoot)
+							]);
 
-							// Load floor tiles
-							const floorTiles = await loadFloorTiles(assetsRoot);
-							if (floorTiles && this.webview) {
-								console.log('[Extension] Floor tiles loaded, sending to webview');
-								sendFloorTilesToWebview(this.webview, floorTiles);
+							if (this.webview) {
+								if (charSprites.characters.length > 0) sendCharacterSpritesToWebview(this.webview, charSprites);
+								if (floorTiles.sprites.length > 0) sendFloorTilesToWebview(this.webview, floorTiles);
+								if (wallTiles.sprites.length > 0) sendWallTilesToWebview(this.webview, wallTiles);
+								if (furniture.catalog.length > 0) sendAssetsToWebview(this.webview, furniture);
 							}
-
-							// Load wall tiles
-							const wallTiles = await loadWallTiles(assetsRoot);
-							if (wallTiles && this.webview) {
-								console.log('[Extension] Wall tiles loaded, sending to webview');
-								sendWallTilesToWebview(this.webview, wallTiles);
-							}
-
-							const assets = await loadFurnitureAssets(assetsRoot);
-							if (assets && this.webview) {
-								console.log('[Extension] ✅ Assets loaded, sending to webview');
-								sendAssetsToWebview(this.webview, assets);
-							}
-						} catch (err) {
-							console.error('[Extension] ❌ Error loading assets:', err);
+						} else {
+							console.log('[Extension] ⚠️  No assetsRoot found, office will use basic defaults');
 						}
-						// Always send saved layout (or null for default)
+
+					} catch (err) {
+						console.error('[Extension] ❌ Error during asset loading:', err);
+					} finally {
+						// ALWAYS send layout signal to stop loading screen
 						if (this.webview) {
-							console.log('[Extension] Sending saved layout');
+							console.log('[Extension] Sending layoutLoaded signal');
 							sendLayout(this.context, this.webview, this.defaultLayout);
 							this.startLayoutWatcher();
 						}
-					})();
-				} else {
-					// No project dir — still try to load floor/wall tiles, then send saved layout
-					(async () => {
-						try {
-							const ep = this.extensionUri.fsPath;
-							const bundled = path.join(ep, 'dist', 'assets');
-							if (fs.existsSync(bundled)) {
-								const distRoot = path.join(ep, 'dist');
-								this.defaultLayout = loadDefaultLayout(distRoot);
-								const cs = await loadCharacterSprites(distRoot);
-								if (cs && this.webview) {
-									sendCharacterSpritesToWebview(this.webview, cs);
-								}
-								const ft = await loadFloorTiles(distRoot);
-								if (ft && this.webview) {
-									sendFloorTilesToWebview(this.webview, ft);
-								}
-								const wt = await loadWallTiles(distRoot);
-								if (wt && this.webview) {
-									sendWallTilesToWebview(this.webview, wt);
-								}
-							}
-						} catch { /* ignore */ }
-						if (this.webview) {
-							sendLayout(this.context, this.webview, this.defaultLayout);
-							this.startLayoutWatcher();
-						}
-					})();
-				}
+					}
+				})();
 				sendExistingAgents(this.agents, this.context, this.webview);
-				await this.controller.hydrateAll().catch((error) => {
-					this.output.appendLine(`[Open Pixel Agents] Failed to fetch initial OpenCode session statuses: ${String(error)}`);
-				});
-				this.startRuntimeEvents();
 			} else if (message.type === 'openSessionsFolder') {
 				const projectDir = getProjectDirPath();
 				if (projectDir && fs.existsSync(projectDir)) {

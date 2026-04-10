@@ -21,18 +21,18 @@ export const CHAR_FRAMES_PER_ROW = 7;
 export const CHAR_COUNT = 6;
 
 // ── User-Level Layout Persistence ─────────────────────────────
-export const LAYOUT_FILE_DIR = '.open-pixel-agents';
+export const LAYOUT_FILE_DIR = '.all-pixel-agents';
 export const LAYOUT_FILE_NAME = 'layout.json';
 export const LAYOUT_FILE_POLL_INTERVAL_MS = 2000;
 
 // ── Settings Persistence ────────────────────────────────────
-export const GLOBAL_KEY_SOUND_ENABLED = 'open-pixel-agents.soundEnabled';
+export const GLOBAL_KEY_SOUND_ENABLED = 'all-pixel-agents.soundEnabled';
 
 // ── VS Code Identifiers ─────────────────────────────────────
-export const VIEW_ID = 'open-pixel-agents.panelView';
-export const COMMAND_SHOW_PANEL = 'open-pixel-agents.showPanel';
-export const COMMAND_EXPORT_DEFAULT_LAYOUT = 'open-pixel-agents.exportDefaultLayout';
-export const WORKSPACE_KEY_AGENTS = 'open-pixel-agents.agents';
-export const WORKSPACE_KEY_AGENT_SEATS = 'open-pixel-agents.agentSeats';
-export const WORKSPACE_KEY_LAYOUT = 'open-pixel-agents.layout';
-export const WORKSPACE_KEY_OPENCODE_SERVER_PORT = 'open-pixel-agents.opencodeServerPort';
+export const VIEW_ID = 'all-pixel-agents.panelView';
+export const COMMAND_SHOW_PANEL = 'all-pixel-agents.showPanel';
+export const COMMAND_EXPORT_DEFAULT_LAYOUT = 'all-pixel-agents.exportDefaultLayout';
+export const WORKSPACE_KEY_AGENTS = 'all-pixel-agents.agents';
+export const WORKSPACE_KEY_AGENT_SEATS = 'all-pixel-agents.agentSeats';
+export const WORKSPACE_KEY_LAYOUT = 'all-pixel-agents.layout';
+export const WORKSPACE_KEY_OPENCODE_SERVER_PORT = 'all-pixel-agents.opencodeServerPort';

@@ -13,6 +13,7 @@ function copyAssets() {
 	const dstDir = path.join(__dirname, 'dist', 'assets');
 
 	if (fs.existsSync(srcDir)) {
+		console.log(`📦 Copying assets from ${srcDir} to ${dstDir}...`);
 		// Remove existing dist/assets if present
 		if (fs.existsSync(dstDir)) {
 			fs.rmSync(dstDir, { recursive: true });
@@ -65,13 +66,14 @@ async function main() {
 			esbuildProblemMatcherPlugin,
 		],
 	});
+	// Initial asset copy
+	copyAssets();
+
 	if (watch) {
 		await ctx.watch();
 	} else {
 		await ctx.rebuild();
 		await ctx.dispose();
-		// Copy assets after build
-		copyAssets();
 	}
 }
 

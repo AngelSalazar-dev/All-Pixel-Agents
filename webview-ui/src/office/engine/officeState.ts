@@ -265,7 +265,11 @@ export class OfficeState {
     return { palette, hueShift }
   }
 
-  addAgent(id: number, preferredPalette?: number, preferredHueShift?: number, preferredSeatId?: string, skipSpawnEffect?: boolean): void {
+  setSelectedAgentId(id: number | null): void {
+    this.selectedAgentId = id
+  }
+
+  addAgent(id: number, name?: string, provider?: string, preferredPalette?: number, preferredHueShift?: number, preferredSeatId?: string, skipSpawnEffect?: boolean): void {
     if (this.characters.has(id)) return
 
     let palette: number
@@ -307,6 +311,9 @@ export class OfficeState {
       ch.tileCol = spawn.col
       ch.tileRow = spawn.row
     }
+
+    if (name) ch.name = name
+    if (provider) ch.provider = provider
 
     if (!skipSpawnEffect) {
       const entrance = this.getEntranceTile()

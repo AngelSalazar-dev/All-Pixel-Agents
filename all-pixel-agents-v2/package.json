@@ -1,0 +1,163 @@
+{
+  "name": "all-pixel-agents",
+  "displayName": "All Pixel Agents - Multi-AI Office",
+  "description": "Multi-AI Agent Pixel Art Visualization - Support for OpenAI, Claude, Qwen, Qwen Code, Gemini, and more",
+  "version": "2.0.0",
+  "publisher": "AngelSalazar-dev",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "AI",
+    "Visualization",
+    "Machine Learning",
+    "Chat"
+  ],
+  "keywords": [
+    "pixel-art",
+    "ai-agents",
+    "multi-ai",
+    "openai",
+    "claude",
+    "qwen",
+    "qwen-code",
+    "gemini",
+    "visualization",
+    "office",
+    "opencode",
+    "animation"
+  ],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "all-pixel-agents.open",
+        "title": "All Pixel Agents: Open Office",
+        "icon": "$(symbol-constant)"
+      },
+      {
+        "command": "all-pixel-agents.add-agent",
+        "title": "All Pixel Agents: Add Agent"
+      },
+      {
+        "command": "all-pixel-agents.remove-agent",
+        "title": "All Pixel Agents: Remove Agent"
+      },
+      {
+        "command": "all-pixel-agents.list-agents",
+        "title": "All Pixel Agents: List Agents"
+      },
+      {
+        "command": "all-pixel-agents.open-layout-editor",
+        "title": "All Pixel Agents: Open Layout Editor"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "all-pixel-agents",
+          "title": "All Pixel Agents",
+          "icon": "$(symbol-constant)"
+        }
+      ]
+    },
+    "views": {
+      "all-pixel-agents": [
+        {
+          "type": "webview",
+          "id": "all-pixel-agents.office",
+          "name": "Office View"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "All Pixel Agents",
+      "properties": {
+        "allPixelAgents.openaiApiKey": {
+          "type": "string",
+          "default": "",
+          "description": "OpenAI API Key"
+        },
+        "allPixelAgents.claudeApiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Anthropic Claude API Key"
+        },
+        "allPixelAgents.qwenApiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Qwen (Alibaba) API Key"
+        },
+        "allPixelAgents.geminiApiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Google Gemini API Key"
+        },
+        "allPixelAgents.defaultProvider": {
+          "type": "string",
+          "default": "openai",
+          "enum": ["openai", "claude", "qwen", "qwen-code", "gemini"],
+          "description": "Default AI Provider"
+        },
+        "allPixelAgents.defaultModel": {
+          "type": "string",
+          "default": "gpt-4",
+          "description": "Default AI Model"
+        },
+        "allPixelAgents.maxAgents": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Maximum number of agents"
+        },
+        "allPixelAgents.enableSounds": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable notification sounds"
+        },
+        "allPixelAgents.enableAnimations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable character animations"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
+    "watch": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --watch",
+    "compile": "tsc -p ./",
+    "package": "vsce package",
+    "publish": "vsce publish"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@types/node": "^20.0.0",
+    "@types/uuid": "^9.0.0",
+    "typescript": "^5.3.0",
+    "esbuild": "^0.20.0",
+    "concurrently": "^8.2.0",
+    "@vscode/vsce": "^2.22.0"
+  },
+  "dependencies": {
+    "openai": "^4.20.0",
+    "uuid": "^9.0.0"
+  },
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#1a1a2e",
+    "theme": "dark"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AngelSalazar-dev/All-Pixel-Agents"
+  },
+  "bugs": {
+    "url": "https://github.com/AngelSalazar-dev/All-Pixel-Agents/issues"
+  },
+  "homepage": "https://github.com/AngelSalazar-dev/All-Pixel-Agents/blob/main/README.md"
+}

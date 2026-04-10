@@ -45,6 +45,9 @@ function createAgentState(id: number, terminal: vscode.Terminal, projectDir: str
 		isWaiting: false,
 		permissionSent: false,
 		hadToolsInTurn: false,
+		name: terminal.name,
+		provider: 'terminal',
+		model: 'manual',
 	};
 }
 
@@ -132,6 +135,9 @@ export function persistAgents(
 			sessionId: agent.sessionId,
 			projectDir: agent.projectDir,
 			serverPort: agent.serverPort,
+			name: agent.name,
+			provider: agent.provider,
+			model: agent.model,
 		});
 	}
 	context.workspaceState.update(WORKSPACE_KEY_AGENTS, persisted);
@@ -159,16 +165,24 @@ export async function restoreAgents(
 	let maxIdx = 0;
 
 	for (const p of persisted) {
-		if (!p.sessionId) {
-			output?.appendLine(`[Open Pixel Agents] Skipping persisted agent ${p.id} with no session id`);
-			continue;
-		}
+		let isSessionAvailable = true;
 
-		try {
-			await runtime.getSession(p.sessionId);
-		} catch (error) {
-			output?.appendLine(`[Open Pixel Agents] Removing stale persisted agent ${p.id}; session ${p.sessionId} is unavailable: ${String(error)}`);
-			continue;
+		// OpenCode Terminal Agents require a valid Session ID to be restored.
+		if (p.provider === 'terminal' || !p.provider) {
+			if (!p.sessionId) {
+				output?.appendLine(`[Open Pixel Agents] Skipping persisted terminal agent ${p.id} with no session id`);
+				continue;
+			}
+
+			try {
+				await runtime.getSession(p.sessionId);
+			} catch (error) {
+				output?.appendLine(`[Open Pixel Agents] Removing stale persisted agent ${p.id}; session ${p.sessionId} is unavailable: ${String(error)}`);
+				continue;
+			}
+		} else {
+			// AI Providers do not use OpenCode sessions, so they're always "available".
+			output?.appendLine(`[Open Pixel Agents] Restoring AI agent ${p.id} attached to provider ${p.provider}`);
 		}
 
 		let terminal = liveTerminals.find(t => t.name === p.terminalName);
@@ -177,12 +191,17 @@ export async function restoreAgents(
 				name: p.terminalName,
 				cwd: p.projectDir,
 			});
-			terminal.show(false);
-			terminal.sendText(runtime.buildAttachCommand(p.sessionId, p.projectDir));
-			output?.appendLine(`[Open Pixel Agents] Reattached persisted agent ${p.id} to session ${p.sessionId}`);
+			if (p.provider === 'terminal' && p.sessionId) {
+				terminal.show(false);
+				terminal.sendText(runtime.buildAttachCommand(p.sessionId, p.projectDir));
+				output?.appendLine(`[Open Pixel Agents] Reattached persisted agent ${p.id} to session ${p.sessionId}`);
+			}
 		}
 
 		const agent = createAgentState(p.id, terminal, p.projectDir, p.sessionId, p.serverPort);
+		agent.name = p.name || terminal.name;
+		agent.provider = p.provider || 'terminal';
+		agent.model = p.model || 'manual';
 
 		agents.set(p.id, agent);
 		console.log(`[Open Pixel Agents] Restored agent ${p.id} → terminal "${p.terminalName}" session=${p.sessionId ?? 'unknown'}`);
@@ -230,8 +249,17 @@ export function sendExistingAgents(
 	agentIds.sort((a, b) => a - b);
 
 	// Include persisted palette/seatId from separate key
-	const agentMeta = context.workspaceState.get<Record<string, { palette?: number; seatId?: string }>>(WORKSPACE_KEY_AGENT_SEATS, {});
-	console.log(`[Open Pixel Agents] sendExistingAgents: agents=${JSON.stringify(agentIds)}, meta=${JSON.stringify(agentMeta)}`);
+	const agentMeta = context.workspaceState.get<Record<string, { name?: string; provider?: string; palette?: number; seatId?: string }>>(WORKSPACE_KEY_AGENT_SEATS, {});
+	
+	for (const [id, agent] of agents) {
+		if (!agentMeta[id]) {
+			agentMeta[id] = {};
+		}
+		agentMeta[id].name = agent.name;
+		agentMeta[id].provider = agent.provider;
+	}
+
+	console.log(`[All Pixel Agents] sendExistingAgents: agents=${JSON.stringify(agentIds)}, meta=${JSON.stringify(agentMeta)}`);
 
 	webview.postMessage({
 		type: 'existingAgents',

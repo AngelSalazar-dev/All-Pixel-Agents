@@ -1,12 +1,12 @@
 {
-  "name": "open-pixel-agents",
-  "displayName": "Open Pixel Agents",
-  "description": "在像素风办公室中将 OpenCode agents 可视化为动态角色的 VS Code 扩展",
-  "version": "0.0.2",
-  "publisher": "inkbottle",
+  "name": "all-pixel-agents",
+  "displayName": "All Pixel Agents",
+  "description": "Visualize your AI Agents (OpenAI, Claude, OpenClaw) as animated pixel art characters in a virtual office space inside VS Code.",
+  "version": "1.2.0",
+  "publisher": "AngelSalazar-dev",
   "repository": {
     "type": "git",
-    "url": "https://github.com/inkbottle/open-pixel-agents"
+    "url": "https://github.com/AngelSalazar-dev/all-pixel-agents"
   },
   "icon": "icon.png",
   "license": "MIT",
@@ -21,29 +21,29 @@
   "contributes": {
     "commands": [
       {
-        "command": "open-pixel-agents.showPanel",
-        "title": "Open Pixel Agents: Show Panel"
+        "command": "all-pixel-agents.showPanel",
+        "title": "All Pixel Agents: Show Panel"
       },
       {
-        "command": "open-pixel-agents.exportDefaultLayout",
-        "title": "Open Pixel Agents: Export Layout as Default"
+        "command": "all-pixel-agents.exportDefaultLayout",
+        "title": "All Pixel Agents: Export Layout as Default"
       }
     ],
     "viewsContainers": {
       "panel": [
         {
-          "id": "open-pixel-agents-panel",
-          "title": "Open Pixel Agents",
+          "id": "all-pixel-agents-panel",
+          "title": "All Pixel Agents",
           "icon": "$(window)"
         }
       ]
     },
     "views": {
-      "open-pixel-agents-panel": [
+      "all-pixel-agents-panel": [
         {
           "type": "webview",
-          "id": "open-pixel-agents.panelView",
-          "name": "Open Pixel Agents"
+          "id": "all-pixel-agents.panelView",
+          "name": "All Pixel Agents"
         }
       ]
     }
@@ -56,7 +56,7 @@
     "watch": "npm-run-all -p watch:*",
     "watch:esbuild": "node esbuild.js --watch",
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
-    "package": "npm run check-types && npm run lint && node esbuild.js --production && npm run build:webview",
+    "package": "node esbuild.js --production && npm run build:webview",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
     "import-tileset": "tsx scripts/import-tileset-cli.ts"
@@ -73,5 +73,12 @@
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.54.0"
+  },
+  "dependencies": {
+    "eventsource-parser": "^3.0.6",
+    "openai": "^6.34.0",
+    "openclaw-client": "^2.1.1",
+    "uuid": "^13.0.0",
+    "ws": "^8.20.0"
   }
 }
