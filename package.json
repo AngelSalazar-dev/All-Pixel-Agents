@@ -2,7 +2,7 @@
   "name": "all-pixel-agents",
   "displayName": "All Pixel Agents",
   "description": "Visualize your AI Agents (OpenAI, Claude, OpenClaw) as animated pixel art characters in a virtual office space inside VS Code.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "publisher": "AngelSalazar-dev",
   "repository": {
     "type": "git",

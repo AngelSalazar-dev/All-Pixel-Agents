@@ -195,7 +195,7 @@ export function useExtensionMessages(
 
   useEffect(() => {
     // Buffer agents from existingAgents until layout is loaded
-    let pendingAgents: Array<{ id: number; name?: string; provider?: string; palette?: number; hueShift?: number; seatId?: string }> = []
+    let pendingAgents: Array<{ id: number; palette?: number; hueShift?: number; seatId?: string }> = []
     let pendingRuntime: RuntimeAgentVm[] | null = null
 
     const handler = (e: MessageEvent) => {
@@ -208,27 +208,18 @@ export function useExtensionMessages(
           console.log('[Webview] Skipping external layout update — editor has unsaved changes')
           return
         }
-        try {
-          const rawLayout = msg.layout as OfficeLayout | null
-          const layout = rawLayout && rawLayout.version === 1 ? migrateLayoutColors(rawLayout) : null
-          if (layout) {
-            os.rebuildFromLayout(layout)
-            onLayoutLoaded?.(layout)
-          } else {
-            // Default layout — snapshot whatever OfficeState built
-            onLayoutLoaded?.(os.getLayout())
-          }
-        } catch (err) {
-          console.error('[Webview] Error rebuilding from layout:', err)
+        const rawLayout = msg.layout as OfficeLayout | null
+        const layout = rawLayout && rawLayout.version === 1 ? migrateLayoutColors(rawLayout) : null
+        if (layout) {
+          os.rebuildFromLayout(layout)
+          onLayoutLoaded?.(layout)
+        } else {
+          // Default layout — snapshot whatever OfficeState built
+          onLayoutLoaded?.(os.getLayout())
         }
-        
         // Add buffered agents now that layout (and seats) are correct
         for (const p of pendingAgents) {
-          try {
-            os.addAgent(p.id, p.name, p.provider, p.palette, p.hueShift, p.seatId, true)
-          } catch (err) {
-            console.error(`[Webview] Error adding buffered agent ${p.id}:`, err)
-          }
+          os.addAgent(p.id, p.palette, p.hueShift, p.seatId, true)
         }
         pendingAgents = []
         layoutReadyRef.current = true
@@ -238,19 +229,15 @@ export function useExtensionMessages(
         }
         if (pendingRuntime) {
           for (const agent of pendingRuntime) {
-            try {
-              syncRuntimeAgent(os, agent, setAgentTools, setAgentStatuses, setSubagentTools, setSubagentCharacters)
-            } catch (err) {
-              console.error(`[Webview] Error syncing runtime agent ${agent.agentId}:`, err)
-            }
+            syncRuntimeAgent(os, agent, setAgentTools, setAgentStatuses, setSubagentTools, setSubagentCharacters)
           }
           pendingRuntime = null
         }
       } else if (msg.type === 'agentCreated') {
-        const { id, name, provider } = msg
+        const id = msg.id as number
         setAgents((prev) => (prev.includes(id) ? prev : [...prev, id]))
         setSelectedAgent(id)
-        os.addAgent(id, name, provider)
+        os.addAgent(id)
         saveAgentSeats(os)
       } else if (msg.type === 'agentClosed') {
         const id = msg.id as number
@@ -280,11 +267,11 @@ export function useExtensionMessages(
         os.removeAgent(id)
       } else if (msg.type === 'existingAgents') {
         const incoming = msg.agents as number[]
-        const meta = (msg.agentMeta || {}) as Record<number, { name?: string; provider?: string; palette?: number; hueShift?: number; seatId?: string }>
+        const meta = (msg.agentMeta || {}) as Record<number, { palette?: number; hueShift?: number; seatId?: string }>
         // Buffer agents — they'll be added in layoutLoaded after seats are built
         for (const id of incoming) {
           const m = meta[id]
-          pendingAgents.push({ id, name: m?.name, provider: m?.provider, palette: m?.palette, hueShift: m?.hueShift, seatId: m?.seatId })
+          pendingAgents.push({ id, palette: m?.palette, hueShift: m?.hueShift, seatId: m?.seatId })
         }
         setAgents((prev) => {
           const ids = new Set(prev)

@@ -149,8 +149,6 @@ export interface OfficeLayout {
 
 export interface Character {
   id: number
-  name?: string
-  provider?: string
   state: CharacterState
   dir: Direction
   /** Pixel position */

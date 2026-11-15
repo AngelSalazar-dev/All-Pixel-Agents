@@ -6,7 +6,6 @@ import type { AgentState } from './types.js';
 import {
 	launchNewTerminal,
 	removeAgent,
-	restoreAgents,
 	persistAgents,
 	sendExistingAgents,
 	sendLayout,
@@ -221,37 +220,6 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
 			} else if (message.type === 'setSoundEnabled') {
 				this.context.globalState.update(GLOBAL_KEY_SOUND_ENABLED, message.enabled);
 			} else if (message.type === 'webviewReady') {
-				const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-				const preferredPort = this.context.workspaceState.get<number | undefined>(WORKSPACE_KEY_OPENCODE_SERVER_PORT, undefined);
-				const initOpenCode = async () => {
-					if (workspaceRoot) {
-						try {
-							await this.runtime.ensureServer(workspaceRoot, this.output, preferredPort);
-							const activePort = this.runtime.getServerPort();
-							if (activePort !== null) {
-								void this.context.workspaceState.update(WORKSPACE_KEY_OPENCODE_SERVER_PORT, activePort);
-							}
-							this.startRuntimeEvents();
-							await this.controller.hydrateAll().catch((error) => {
-								this.output.appendLine(`[Open Pixel Agents] Failed to fetch initial OpenCode session statuses: ${String(error)}`);
-							});
-						} catch (error) {
-							this.output.appendLine(`[Open Pixel Agents] Failed to start OpenCode server: ${String(error)}`);
-						}
-					}
-				};
-				// Run OpenCode initialization asynchronously without blocking webview UI
-				void initOpenCode();
-				await restoreAgents(
-					this.runtime,
-					this.context,
-					this.nextAgentId, this.nextTerminalIndex,
-					this.agents, this.waitingTimers, this.permissionTimers,
-					this.webview, this.persistAgents, this.output,
-				);
-				for (const agent of this.agents.values()) {
-					this.controller.registerAgent(agent);
-				}
 				// Send persisted settings to webview
 				const soundEnabled = this.context.globalState.get<boolean>(GLOBAL_KEY_SOUND_ENABLED, true);
 				this.webview?.postMessage({ type: 'settingsLoaded', soundEnabled });

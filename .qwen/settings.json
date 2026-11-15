@@ -3,7 +3,16 @@
     "allow": [
       "WebFetch(github.com)",
       "Bash(git remote *)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git rm *)",
+      "Bash(npm run *)",
+      "Bash(fc *)",
+      "Bash(dir *)",
+      "Bash(npm pkg *)",
+      "Bash(npx *)",
+      "Bash(copy *)"
     ]
   },
   "$version": 3

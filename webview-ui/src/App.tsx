@@ -14,7 +14,6 @@ import { useEditorKeyboard } from './hooks/useEditorKeyboard.js'
 import { ZoomControls } from './components/ZoomControls.js'
 import { BottomToolbar } from './components/BottomToolbar.js'
 import { DebugView } from './components/DebugView.js'
-import { ChatPanel } from './components/ChatPanel.js'
 
 // Game state lives outside React — updated imperatively by message handlers
 const officeStateRef = { current: null as OfficeState | null }
@@ -231,7 +230,6 @@ function App() {
 
       <BottomToolbar
         isEditMode={editor.isEditMode}
-        onOpenAgentSession={editor.handleOpenAgentSession}
         workspaceFolders={workspaceFolders}
         onToggleEditMode={editor.handleToggleEditMode}
         isDebugMode={isDebugMode}
@@ -303,21 +301,6 @@ function App() {
         panRef={editor.panRef}
         onCloseAgent={handleCloseAgent}
       />
-
-      {officeState.selectedAgentId !== null && !editor.isEditMode && (() => {
-        const agentId = officeState.selectedAgentId;
-        const agent = officeState.characters.get(agentId);
-        if (!agent) return null;
-        
-        return (
-          <ChatPanel
-            agentId={agentId}
-            agentName={agent.name || `Agent ${agentId}`}
-            provider={agent.provider || 'unknown'}
-            onClose={() => officeState.setSelectedAgentId(null)}
-          />
-        );
-      })()}
 
       {isDebugMode && (
         <DebugView

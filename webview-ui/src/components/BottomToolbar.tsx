@@ -2,11 +2,9 @@ import { useState } from 'react'
 import { SettingsModal } from './SettingsModal.js'
 import { AgentModal } from './AgentModal.js'
 import type { WorkspaceFolder } from '../hooks/useExtensionMessages.js'
-import { vscode } from '../vscodeApi.js'
 
 interface BottomToolbarProps {
   isEditMode: boolean
-  onOpenAgentSession: () => void
   workspaceFolders: WorkspaceFolder[]
   onToggleEditMode: () => void
   isDebugMode: boolean
@@ -61,12 +59,11 @@ export function BottomToolbar({
   const [isFolderPickerOpen, setIsFolderPickerOpen] = useState(false)
 
   const handleOpenClick = () => {
+    if (workspaceFolders.length > 1) {
+      setIsFolderPickerOpen((prev) => !prev)
+      return
+    }
     setIsAgentModalOpen(true)
-  }
-
-  const handleSelectFolder = (folderPath: string) => {
-    vscode.postMessage({ type: 'openAgentSession', folderPath })
-    setIsFolderPickerOpen(false)
   }
 
   return (
@@ -109,7 +106,10 @@ export function BottomToolbar({
             {workspaceFolders.map((folder) => (
               <button
                 key={folder.path}
-                onClick={() => handleSelectFolder(folder.path)}
+                onClick={() => {
+                  setIsAgentModalOpen(true)
+                  setIsFolderPickerOpen(false)
+                }}
                 style={{ ...btnBase, textAlign: 'left' }}
                 title={folder.path}
               >
